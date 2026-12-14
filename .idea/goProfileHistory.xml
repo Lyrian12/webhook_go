@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project version="4">
+  <component name="GoProfileHistory">
+    <profile entry="$USER_HOME$/GoLandProfiles/go_build_Webhook-engine_cmd_engine-goroutine-2026-12-08-200723-133.pprof">
+      <GoProfileMapEntry>
+        <option name="buildAnchorMillis" value="1796756811918" />
+        <option name="file" value="go_build_Webhook-engine_cmd_engine-goroutine-2026-12-08-200723-133.pprof" />
+        <option name="ours" value="true" />
+        <option name="profileType" value="GOROUTINE" />
+      </GoProfileMapEntry>
+    </profile>
+  </component>
+</project>
