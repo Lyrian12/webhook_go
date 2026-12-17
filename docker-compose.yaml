@@ -12,6 +12,39 @@ services:
       volumes:
         - pg_data:/var/lib/postgresql/data
         - ./migrations:/docker-entrypoint-initdb.d:ro
+      healthcheck:
+        test: ["CMD-SHELL", "pg_isready -U admin -d webhookdb"]
+        interval: 2s
+        timeout: 3s
+        retries: 15
+
+  # The engine in a container. Only started with the "app" profile, so a plain
+  # `docker compose up -d` still starts just Postgres for `go run` development:
+  #   WEBHOOK_JWT_SECRET=$(openssl rand -hex 32) docker compose --profile app up -d --build
+  engine:
+      profiles: ["app"]
+      build: .
+      image: webhook-engine:latest
+      container_name: webhook_engine
+      restart: on-failure:5
+      depends_on:
+        db:
+          condition: service_healthy
+      environment:
+        # Not checked here with ${VAR:?}: compose would then demand it even for
+        # db-only use. The engine itself refuses to start without it.
+        WEBHOOK_JWT_SECRET: ${WEBHOOK_JWT_SECRET:-}
+      command:
+        - -addr=:4000
+        - -log-format=json
+        - -dsn=postgres://admin:play22@db:5432/webhookdb?sslmode=disable
+      ports:
+        - "4000:4000"
+      stop_grace_period: 20s
+      # Lets endpoint URLs like http://host.docker.internal:4001 reach your
+      # machine (built into Docker Desktop, needed on plain Linux Docker).
+      extra_hosts:
+        - "host.docker.internal:host-gateway"
 
 volumes:
   pg_data:
