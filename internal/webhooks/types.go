@@ -193,6 +193,34 @@ func (d *Delivery) MarkFailed(statusCode int, cause error, now time.Time) {
 	d.NextAttemptAt = now.Add(BackoffDelay(d.Attempt))
 }
 
+// MarkAbandoned gives up on the delivery immediately, without consuming an
+// attempt: used when retrying can never help (e.g. the endpoint was disabled).
+func (d *Delivery) MarkAbandoned(cause error, now time.Time) {
+	d.Status = StatusFailed
+	if cause != nil {
+		d.LastError = cause.Error()
+	}
+	d.UpdatedAt = now
+	d.CompletedAt = &now
+}
+
+// ErrNotRetryable is returned by Requeue for deliveries that are not failed.
+var ErrNotRetryable = errors.New("webhooks: only failed deliveries can be retried")
+
+// Requeue gives a dead delivery a fresh set of attempts, starting now. It is
+// the operator's "redeliver" button once the customer fixed their endpoint.
+func (d *Delivery) Requeue(now time.Time) error {
+	if d.Status != StatusFailed {
+		return ErrNotRetryable
+	}
+	d.Status = StatusPending
+	d.Attempt = 0
+	d.NextAttemptAt = now
+	d.UpdatedAt = now
+	d.CompletedAt = nil
+	return nil
+}
+
 // BackoffDelay returns how long to wait after the given attempt number before
 // trying again: 10s, 20s, 40s, 80s, ... doubling every time and capped at
 // maxRetryDelay.
