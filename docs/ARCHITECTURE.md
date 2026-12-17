@@ -179,7 +179,8 @@ Implementation notes for `stores/postgres.go`:
 - `cmd/engine/routes.go`: added the new routes.
 - `cmd/receiver/main.go`: added `-secret`, `-status` and `-fail-first`, and
   logs the webhook headers.
-- `docker-compose.yaml`: mounts `migrations/`.
+- `docker-compose.yaml`: mounts `migrations/`, adds a Postgres healthcheck, and an `engine`
+  service (profile `app`) built from the multi-stage `Dockerfile` (distroless, non-root).
 - The empty `internal/Dispatcher` folder is replaced by `internal/dispatcher`.
   Go package paths are conventionally lowercase.
 

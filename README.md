@@ -8,14 +8,7 @@ engine. The engine stores them in Postgres, works out which **endpoints**
 with an HMAC signature. Failed deliveries are retried with exponential backoff
 (10s, 20s, 40s ... capped at 6h, 8 attempts by default).
 
-```
- your app ──POST /v1/events──▶ engine API ──▶ Postgres (events, deliveries)
-                                                   │
-                                     dispatcher polls due deliveries
-                                                   │
-                                                   ▼
-                                    signed POST ──▶ customer endpoint
-```
+![Webhook-engine architecture: services publish events with a JWT, the engine stores them in Postgres, and the dispatcher delivers signed webhooks to customer endpoints with retries](docs/architecture.svg)
 
 - **How it works inside:** [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)
 - **How to test it:** [docs/TESTING.md](docs/TESTING.md)
@@ -84,6 +77,40 @@ the same time. With `-dispatcher=false` an instance serves only the API.
 
 Stop it with `Ctrl+C`. The server drains, and attempts already in progress
 finish and save their result before the process exits.
+
+### Or run it in Docker
+
+The `Dockerfile` builds a small image (about 35 MB). It is based on distroless,
+runs as a non-root user, and holds `engine` (the default command), `token`
+and `receiver`. Compose starts the engine next to Postgres under the `app`
+profile, so a plain `docker compose up -d` still starts only the database:
+
+```bash
+export WEBHOOK_JWT_SECRET=$(openssl rand -hex 32)
+docker compose --profile app up -d --build     # engine on :4000, db on :5432
+
+# issue a token with the binary inside the image
+AUTH="Authorization: Bearer $(docker run --rm -e WEBHOOK_JWT_SECRET \
+  --entrypoint /usr/local/bin/token webhook-engine:latest -sub me -ttl 8h)"
+curl -s -H "$AUTH" localhost:4000/v1/endpoints
+
+docker compose logs -f engine                  # JSON logs
+docker compose --profile app down              # stop (data stays in the pg_data volume)
+```
+
+To run the image anywhere else, pass the secret and a DSN:
+
+```bash
+docker build -t webhook-engine .
+docker run -p 4000:4000 -e WEBHOOK_JWT_SECRET=… webhook-engine \
+  -dsn 'postgres://user:pass@db-host:5432/webhookdb?sslmode=require'
+```
+
+Flags after the image name replace the default `-addr :4000 -log-format json`.
+`docker stop` sends SIGTERM, which triggers the graceful shutdown. Note that
+inside a container, `localhost` is the container itself. An endpoint URL such
+as `http://localhost:4001` won't reach a receiver on your machine. Use
+`http://host.docker.internal:4001` instead.
 
 ## 4. Try it with the bundled receiver
 
